@@ -169,7 +169,7 @@ export function registerLavalinkEvents(client) {
     };
 
     const payload = buildNowPlayingPayload(player, track, settings);
-    const sent = await channel.send(payload).catch(() => null);
+    const sent = await channel.send(payload).catch((err) => { console.error("[NowPlaying] Failed to send player payload:", err); return null; });
     if (sent) {
       client.nowPlayingMessages.set(player.guildId, {
         channelId: channel.id,
