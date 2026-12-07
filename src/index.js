@@ -186,14 +186,40 @@ client.on(Events.InteractionCreate, async (interaction) => {
       .setFooter({ text: `Volume: ${player.volume ?? 100}% • Loop: ${player.repeatMode || "off"}` });
     return interaction.reply({ embeds: [qEmbed] });
   }
-  if (commandName === "nowplaying") {
+    if (commandName === "nowplaying") {
     const current = player?.queue?.current || client.lastPlayedTrack.get(guildId);
     if (!player || !current) {
       return interaction.reply({ content: "Nothing is playing right now.", flags: MessageFlags.Ephemeral });
     }
-    const settings = getSettings(guildId);
-    const payload = buildNowPlayingPayload(player, current, settings);
-    return interaction.reply(payload);
+    const info = current.info || {};
+    const fmt = (ms) => {
+      if (!ms || Number.isNaN(ms)) return "Live / Unknown";
+      const totalSec = Math.floor(ms / 1000);
+      const h = Math.floor(totalSec / 3600);
+      const m = Math.floor((totalSec % 3600) / 60);
+      const s = totalSec % 60;
+      return h > 0
+        ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+        : `${m}:${String(s).padStart(2, "0")}`;
+    };
+    const pos = typeof player.position === "number" ? fmt(player.position) : "0:00";
+    const dur = fmt(info.length);
+    const titleLine = info.uri ? `**[${info.title || "Unknown Track"}](${info.uri})**` : `**${info.title || "Unknown Track"}**`;
+    const npEmbed = new EmbedBuilder()
+      .setColor(player.paused ? 0xf59e0b : 0x7c3aed)
+      .setTitle("Now Playing")
+      .setDescription(
+        [
+          titleLine,
+          `**Author:** ${info.author || "Unknown"}`,
+          `**Time:** ${pos} / ${dur}${player.paused ? " *(Paused)*" : ""}`,
+          `**Requested by:** ${current.requester ? `<@${current.requester.id}>` : "Autoplay / System"}`,
+        ].join("\n")
+      );
+    if (info.artworkUrl) {
+      npEmbed.setThumbnail(info.artworkUrl);
+    }
+    return interaction.reply({ embeds: [npEmbed] });
   }
       if (commandName === "ping") {
         return interaction.reply({ embeds: [buildPingEmbed(interaction, client)] });
