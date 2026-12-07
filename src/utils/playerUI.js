@@ -99,6 +99,20 @@ export function buildNowPlayingPayload(player, track, settings = {}) {
         .setStyle(stay247On ? ButtonStyle.Success : ButtonStyle.Secondary),
       "stay247",
       { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_vol_down")
+        .setStyle(ButtonStyle.Secondary),
+      "vol_down",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_vol_up")
+        .setStyle(ButtonStyle.Secondary),
+      "vol_up",
+      { iconOnly: true }
     )
   );
 
