@@ -3,6 +3,18 @@ import { buildNowPlayingPayload } from "../utils/playerUI.js";
 export function registerLavalinkEvents(client) {
   const { lavalink, guildSettings } = client;
 
+  lavalink.nodeManager.on("connect", (node) => {
+    console.log(`[Lavalink] Connected to node "${node.id}"`);
+  });
+
+  lavalink.nodeManager.on("error", (node, error) => {
+    console.error(`[Lavalink] Node "${node.id}" error:`, error.message);
+  });
+
+  lavalink.nodeManager.on("disconnect", (node, reason) => {
+    console.warn(`[Lavalink] Node "${node.id}" disconnected:`, reason);
+  });
+
   lavalink.on("trackStart", async (player, track) => {
     const channel = client.channels.cache.get(player.textChannelId);
     if (!channel) return;
