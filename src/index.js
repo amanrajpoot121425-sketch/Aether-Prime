@@ -2,7 +2,7 @@ import "dotenv/config";
 import { Client, EmbedBuilder, Events, GatewayIntentBits, MessageFlags } from "discord.js";
 import { LavalinkManager } from "lavalink-client";
 import { FILTER_PRESETS } from "./utils/filters.js";
-import { registerLavalinkEvents, refreshNowPlayingMessage, triggerAutoplayNext } from "./lavalink/events.js";
+import { registerLavalinkEvents, refreshNowPlayingMessage, triggerAutoplayNext, reconnect247 } from "./lavalink/events.js";
 import { loadState, saveState } from "./utils/storage.js";
 
 process.on("uncaughtException", (err) => console.error("[Uncaught Exception]:", err));
@@ -39,77 +39,59 @@ function updateSettings(guildId, patch) {
 
 function formatUptime(ms) {
   const totalSec = Math.floor(ms / 1000);
-  const d = Math.floor(totalSec / 86400);
-  const h = Math.floor((totalSec % 86400) / 3600);
+  const h = Math.floor(totalSec / 3600);
   const m = Math.floor((totalSec % 3600) / 60);
   const s = totalSec % 60;
-  const parts = [];
-  if (d) parts.push(`${d}d`);
-  if (h) parts.push(`${h}h`);
-  if (m) parts.push(`${m}m`);
-  parts.push(`${s}s`);
-  return parts.join(" ");
+  return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
 }
 
 function buildPingEmbed(interaction, client) {
-  const wsPing = Math.round(client.ws.ping);
-  const apiLatency = Math.max(0, Date.now() - interaction.createdTimestamp);
+  const ws = client.ws.ping >= 0 ? `${Math.round(client.ws.ping)}ms` : "—";
+  const rtt = `${Math.max(0, Date.now() - interaction.createdTimestamp)}ms`;
   const node =
     client.lavalink?.nodeManager?.nodes?.get("aether-node") ||
     [...(client.lavalink?.nodeManager?.nodes?.values() || [])][0];
-  const nodeConnected = Boolean(node?.connected);
-  const memMb = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
+  const online = Boolean(node?.connected);
+  const ram = `${(process.memoryUsage().rss / 1024 / 1024).toFixed(0)}MB`;
+  const up = formatUptime(process.uptime() * 1000);
 
   return new EmbedBuilder()
-    .setColor(nodeConnected ? 0x10b981 : 0xf59e0b)
-    .setTitle("AetherPrime • System Latency")
-    .setDescription("Live connection and response metrics for AetherPrime.")
-    .addFields(
-      { name: "Bot Gateway", value: `\`${wsPing >= 0 ? `${wsPing} ms` : "Checking..."}\``, inline: true },
-      { name: "Interaction RTT", value: `\`${apiLatency} ms\``, inline: true },
-      { name: "Lavalink Node", value: nodeConnected ? "`Connected`" : "`Reconnecting`", inline: true },
-      { name: "Uptime", value: `\`${formatUptime(process.uptime() * 1000)}\``, inline: true },
-      { name: "Memory (RSS)", value: `\`${memMb} MB\``, inline: true },
-      { name: "History Saved", value: `\`${client.persistentState?.history?.length || 0} tracks\``, inline: true }
+    .setColor(online ? 0x8b5cf6 : 0xf59e0b)
+    .setTitle("✦ AetherPrime")
+    .setDescription(
+      `> **Gateway** \`${ws}\`  •  **RTT** \`${rtt}\`\n` +
+      `> **Lavalink** \`${online ? "Online" : "Reconnecting"}\`  •  **Uptime** \`${up}\`  •  **RAM** \`${ram}\``
     )
-    .setFooter({ text: "AetherPrime • Railway Persistent Runtime" })
-    .setTimestamp();
+    .setFooter({ text: "AetherPrime • Pulse" });
 }
 
 function buildHelpEmbed(guildId) {
   const settings = getSettings(guildId);
+  const auto = settings.autoplay ? "ON" : "OFF";
+  const stay = settings.stay247 ? "ON" : "OFF";
+
   return new EmbedBuilder()
-    .setColor(0x7c3aed)
-    .setTitle("AetherPrime • Command & Panel Guide")
-    .setDescription("Use `/play` to start playback, then control everything else directly from the **Now Playing** panel.")
+    .setColor(0x8b5cf6)
+    .setTitle("✦ AetherPrime Guide")
+    .setDescription("Clean music playback with full control right from the player panel.")
     .addFields(
       {
-        name: "Slash Commands",
-        value: [
-          "`/play <query>` — Play a song, link, or playlist in your voice channel.",
-          "`/ping` — Check WebSocket latency, response time, Lavalink status, and uptime.",
-          "`/help` — Show this command and player panel guide.",
-        ].join("\n"),
-        inline: false,
+        name: "Commands",
+        value: "`/play` Play song or link\n`/ping` Live latency & node\n`/help` This guide",
+        inline: true,
       },
       {
-        name: "Player Panel Controls",
-        value: [
-          "**Pause / Resume** — Pause or resume current playback.",
-          "**Skip / Previous** — Jump to the next track or replay a recent track.",
-          "**Loop** — Toggle track repeat on or off.",
-          "**Autoplay / 24/7** — Toggle similar-track autoplay and 24/7 voice stay directly on the panel.",
-          "**Stop & Filters** — Stop playback/leave voice, or pick **None**, **Bass Boost**, **Nightcore**, **Vaporwave**, or **8D Audio**.",
-        ].join("\n"),
-        inline: false,
+        name: "Panel Controls",
+        value: "Pause/Resume • Skip • Prev\nLoop • Autoplay • 24/7 • Stop\nFilters: Bass, Nightcore, Vapor, 8D",
+        inline: true,
       },
       {
-        name: "Server Persistence",
-        value: `Autoplay: **${settings.autoplay ? "ON" : "OFF"}** • 24/7: **${settings.stay247 ? "ON" : "OFF"}** • Saved to persistent storage across restarts.`,
+        name: "Active Modes",
+        value: `Autoplay: **${auto}**  •  24/7: **${stay}**`,
         inline: false,
       }
     )
-    .setFooter({ text: "AetherPrime • Powered by Lavalink" });
+    .setFooter({ text: "AetherPrime • Aesthetic Edition" });
 }
 
 async function safeSkip(client, player, settings) {
@@ -132,19 +114,23 @@ async function safeSkip(client, player, settings) {
 }
 
 client.lavalink = new LavalinkManager({
-  nodes: [
-    {
-      id: "aether-node",
-      host: process.env.LAVALINK_HOST || "localhost",
-      port: Number(process.env.LAVALINK_PORT || 2333),
-      authorization: process.env.LAVALINK_AUTH || "youshallnotpass",
-      secure: process.env.LAVALINK_SECURE === "true",
-    },
-  ],
+  nodes: [{ id: "aether-node", host: process.env.LAVALINK_HOST || "localhost", port: Number(process.env.LAVALINK_PORT || 2333), authorization: process.env.LAVALINK_AUTH || "youshallnotpass", secure: process.env.LAVALINK_SECURE === "true" }],
   sendToShard: (guildId, payload) => client.guilds.cache.get(guildId)?.shard?.send(payload),
   autoSkip: true,
   client: { id: process.env.CLIENT_ID, username: "AetherPrime" },
-  playerOptions: { defaultSearchPlatform: "ytmsearch", onEmptyQueue: { destroyAfterMs: -1 } },
+  playerOptions: {
+    defaultSearchPlatform: "ytmsearch",
+    onEmptyQueue: {
+      destroyAfterMs: -1,
+      autoPlayFunction: async (player, lastTrack) => {
+        const settings = getSettings(player.guildId);
+        const fallback = lastTrack || client.lastPlayedTrack.get(player.guildId);
+        if (settings.autoplay && fallback?.info) {
+          await triggerAutoplayNext(client, player, fallback);
+        }
+      },
+    },
+  },
 });
 
 registerLavalinkEvents(client);
@@ -184,21 +170,14 @@ client.on(Events.InteractionCreate, async (interaction) => {
         const query = interaction.options.getString("query", true);
         let p = player;
         if (!p) {
-          p = client.lavalink.createPlayer({
-            guildId,
-            voiceChannelId: voiceChannel.id,
-            textChannelId: channel.id,
-            selfDeaf: true,
-          });
+          p = client.lavalink.createPlayer({ guildId, voiceChannelId: voiceChannel.id, textChannelId: channel.id, selfDeaf: true });
         }
         if (!p.connected) await p.connect();
         const res = await p.search({ query }, interaction.user);
         if (!res.tracks?.length) return interaction.editReply("No tracks found for your query.");
         if (res.loadType === "playlist") {
           await p.queue.add(res.tracks);
-          await interaction.editReply(
-            `Added **${res.tracks.length}** tracks from **${res.playlist?.name || "playlist"}**.`
-          );
+          await interaction.editReply(`Added **${res.tracks.length}** tracks from **${res.playlist?.name || "playlist"}**.`);
         } else {
           const track = res.tracks[0];
           await p.queue.add(track);
@@ -227,14 +206,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
       if (interaction.customId === "music_247") {
         const next = updateSettings(interaction.guildId, { stay247: !settings.stay247 });
         let activePlayer = player;
-        if (next.stay247 && interaction.member?.voice?.channelId && !activePlayer) {
-          activePlayer = client.lavalink.createPlayer({
-            guildId: interaction.guildId,
-            voiceChannelId: interaction.member.voice.channelId,
-            textChannelId: interaction.channelId,
-            selfDeaf: true,
-          });
-          await activePlayer.connect();
+        if (next.stay247) {
+          const vcId = activePlayer?.voiceChannelId || interaction.member?.voice?.channelId;
+          if (vcId) {
+            await reconnect247(
+              client,
+              {
+                guildId: interaction.guildId,
+                voiceChannelId: vcId,
+                textChannelId: activePlayer?.textChannelId || interaction.channelId,
+              },
+              next
+            );
+            activePlayer = client.lavalink.getPlayer(interaction.guildId) || activePlayer;
+          }
         }
         await refreshNowPlayingMessage(client, activePlayer);
         return interaction.reply({ content: `24/7 mode: **${next.stay247 ? "ON" : "OFF"}**.`, flags: MessageFlags.Ephemeral });
