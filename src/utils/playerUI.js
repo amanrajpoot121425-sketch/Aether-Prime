@@ -1,4 +1,5 @@
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, EmbedBuilder, StringSelectMenuBuilder } from "discord.js";
+import { applyButtonEmoji, getEmojiText } from "./emojis.js";
 
 function formatDuration(ms) {
   if (!ms || Number.isNaN(ms)) return "Live / Unknown";
@@ -20,7 +21,7 @@ export function buildNowPlayingPayload(player, track, settings = {}) {
 
   const embed = new EmbedBuilder()
     .setColor(isPaused ? 0xf59e0b : 0x7c3aed)
-    .setTitle("AetherPrime • Now Playing")
+    .setTitle(`${getEmojiText("music")} AetherPrime • Now Playing`)
     .setDescription(info.uri ? `[${info.title}](${info.uri})` : `**${info.title || "Unknown Track"}**`)
     .addFields(
       { name: "Author", value: info.author || "Unknown", inline: false },
@@ -43,37 +44,58 @@ export function buildNowPlayingPayload(player, track, settings = {}) {
   }
 
   const row1 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("music_pause")
-      .setLabel(isPaused ? "Resume" : "Pause")
-      .setStyle(isPaused ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId("music_skip")
-      .setLabel("Skip")
-      .setStyle(ButtonStyle.Primary),
-    new ButtonBuilder()
-      .setCustomId("music_prev")
-      .setLabel("Previous")
-      .setStyle(ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId("music_loop")
-      .setLabel("Loop")
-      .setStyle(loopMode !== "off" ? ButtonStyle.Success : ButtonStyle.Secondary)
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_pause")
+        .setStyle(isPaused ? ButtonStyle.Success : ButtonStyle.Secondary),
+      isPaused ? "resume" : "pause",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_skip")
+        .setStyle(ButtonStyle.Primary),
+      "skip",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_prev")
+        .setStyle(ButtonStyle.Secondary),
+      "prev",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_loop")
+        .setStyle(loopMode !== "off" ? ButtonStyle.Success : ButtonStyle.Secondary),
+      "loop",
+      { iconOnly: true }
+    )
   );
 
   const row2 = new ActionRowBuilder().addComponents(
-    new ButtonBuilder()
-      .setCustomId("music_autoplay")
-      .setLabel("Autoplay")
-      .setStyle(autoplayOn ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId("music_247")
-      .setLabel("24/7")
-      .setStyle(stay247On ? ButtonStyle.Success : ButtonStyle.Secondary),
-    new ButtonBuilder()
-      .setCustomId("music_stop")
-      .setLabel("Stop")
-      .setStyle(ButtonStyle.Danger)
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_autoplay")
+        .setStyle(autoplayOn ? ButtonStyle.Success : ButtonStyle.Secondary),
+      "autoplay",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_247")
+        .setStyle(stay247On ? ButtonStyle.Success : ButtonStyle.Secondary),
+      "stay247",
+      { iconOnly: true }
+    ),
+    applyButtonEmoji(
+      new ButtonBuilder()
+        .setCustomId("music_stop")
+        .setStyle(ButtonStyle.Danger),
+      "stop",
+      { iconOnly: true }
+    )
   );
 
   const row3 = new ActionRowBuilder().addComponents(
