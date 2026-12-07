@@ -57,13 +57,17 @@ function buildPingEmbed(interaction, client) {
   const up = formatUptime(process.uptime() * 1000);
 
   return new EmbedBuilder()
-    .setColor(online ? 0x8b5cf6 : 0xf59e0b)
-    .setTitle("✦ AetherPrime")
-    .setDescription(
-      `> **Gateway** \`${ws}\`  •  **RTT** \`${rtt}\`\n` +
-      `> **Lavalink** \`${online ? "Online" : "Reconnecting"}\`  •  **Uptime** \`${up}\`  •  **RAM** \`${ram}\``
+    .setColor(online ? 0x7c3aed : 0xf59e0b)
+    .setTitle("≈ AetherPrime • Status")
+    .setDescription(online ? "All audio systems online and responsive." : "Lavalink node is reconnecting.")
+    .addFields(
+      { name: "Gateway", value: `\`${ws}\``, inline: true },
+      { name: "Round-Trip", value: `\`${rtt}\``, inline: true },
+      { name: "Lavalink", value: `\`${online ? "Online" : "Reconnecting"}\``, inline: true },
+      { name: "Uptime", value: `\`${up}\``, inline: true },
+      { name: "Memory", value: `\`${ram}\``, inline: true }
     )
-    .setFooter({ text: "AetherPrime • Pulse" });
+    .setFooter({ text: "AetherPrime • Clean Player UI" });
 }
 
 function buildHelpEmbed(guildId) {
@@ -72,27 +76,37 @@ function buildHelpEmbed(guildId) {
   const stay = settings.stay247 ? "ON" : "OFF";
 
   return new EmbedBuilder()
-    .setColor(0x8b5cf6)
-    .setTitle("✦ AetherPrime Guide")
-    .setDescription("Clean music playback with full control right from the player panel.")
+    .setColor(0x7c3aed)
+    .setTitle("≈ AetherPrime • Guide")
+    .setDescription("Minimalist music playback controlled directly from the player panel.")
     .addFields(
       {
         name: "Commands",
-        value: "`/play` Play song or link\n`/ping` Live latency & node\n`/help` This guide",
-        inline: true,
+        value: [
+          "`/play` — Play a song, link, or playlist",
+          "`/queue` — View current & upcoming tracks",
+          "`/nowplaying` — Check active track details",
+          "`/ping` — Gateway, Lavalink & runtime stats",
+          "`/help` — Show this command guide",
+        ].join("\n"),
+        inline: false,
       },
       {
-        name: "Panel Controls",
-        value: "Pause/Resume • Skip • Prev\nLoop • Autoplay • 24/7 • Stop\nFilters: Bass, Nightcore, Vapor, 8D",
-        inline: true,
+        name: "Panel & Filters",
+        value: [
+          "**Row 1:** Prev • Pause/Resume • Skip • Stop",
+          "**Row 2:** Loop • Autoplay • 24/7 • Vol - • Vol +",
+          "**Filters:** Bass • Nightcore • Vapor • 8D",
+        ].join("\n"),
+        inline: false,
       },
       {
-        name: "Active Modes",
-        value: `Autoplay: **${auto}**  •  24/7: **${stay}**`,
+        name: "Guild Modes",
+        value: `Autoplay: \`${auto}\` • 24/7: \`${stay}\``,
         inline: false,
       }
     )
-    .setFooter({ text: "AetherPrime • Aesthetic Edition" });
+    .setFooter({ text: "AetherPrime • Clean Player UI" });
 }
 
 async function safeSkip(client, player, settings) {
@@ -153,47 +167,22 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const { commandName, guildId, member, channel } = interaction;
       const player = client.lavalink.getPlayer(guildId);
 
-  if (commandName === "queue") {
+    if (commandName === "queue") {
     if (!player || (!player.queue?.current && !player.queue?.tracks?.length)) {
-      return interaction.reply({ content: "The queue is currently empty.", flags: MessageFlags.Ephemeral });
+      return interaction.reply({
+        embeds: [
+          new EmbedBuilder()
+            .setColor(0x7c3aed)
+            .setTitle("≈ Queue")
+            .setDescription("Nothing queued right now.")
+            .setFooter({ text: "AetherPrime • Clean Player UI" }),
+        ],
+        flags: MessageFlags.Ephemeral,
+      });
     }
+
     const fmt = (ms) => {
-      if (!ms || Number.isNaN(ms)) return "Live";
-      const sec = Math.floor(ms / 1000);
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m}:${String(s).padStart(2, "0")}`;
-    };
-    const current = player.queue.current;
-    const upcoming = player.queue.tracks || [];
-    const lines = [];
-    if (current) {
-      lines.push(`**Now Playing:**\n` + `[${fmt(current.info?.length)}] ${current.info?.title || "Unknown Track"}`);
-    }
-    if (upcoming.length > 0) {
-      const slice = upcoming.slice(0, 10).map((t, i) => `${i + 1}. \`[${fmt(t.info?.length)}] ${t.info?.title || "Unknown Track"}\``);
-      lines.push(`**Up Next (${upcoming.length}):**\n${slice.join("\n")}`);
-      if (upcoming.length > 10) {
-        lines.push(`*...and ${upcoming.length - 10} more track(s)*`);
-      }
-    } else {
-      lines.push("**Up Next:**\n`No more tracks in queue`");
-    }
-    const qEmbed = new EmbedBuilder()
-      .setColor(0x7c3aed)
-      .setTitle("Queue")
-      .setDescription(lines.join("\n\n"))
-      .setFooter({ text: `Volume: ${player.volume ?? 100}% • Loop: ${player.repeatMode || "off"}` });
-    return interaction.reply({ embeds: [qEmbed] });
-  }
-    if (commandName === "nowplaying") {
-    const current = player?.queue?.current || client.lastPlayedTrack.get(guildId);
-    if (!player || !current) {
-      return interaction.reply({ content: "Nothing is playing right now.", flags: MessageFlags.Ephemeral });
-    }
-    const info = current.info || {};
-    const fmt = (ms) => {
-      if (!ms || Number.isNaN(ms)) return "Live / Unknown";
+      if (!ms || Number.isNaN(ms) || ms <= 0) return "Live";
       const totalSec = Math.floor(ms / 1000);
       const h = Math.floor(totalSec / 3600);
       const m = Math.floor((totalSec % 3600) / 60);
@@ -202,25 +191,96 @@ client.on(Events.InteractionCreate, async (interaction) => {
         ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
         : `${m}:${String(s).padStart(2, "0")}`;
     };
-    const pos = typeof player.position === "number" ? fmt(player.position) : "0:00";
-    const dur = fmt(info.length);
-    const titleLine = info.uri ? `**[${info.title || "Unknown Track"}](${info.uri})**` : `**${info.title || "Unknown Track"}**`;
-    const npEmbed = new EmbedBuilder()
-      .setColor(player.paused ? 0xf59e0b : 0x7c3aed)
-      .setTitle("Now Playing")
-      .setDescription(
-        [
-          titleLine,
-          `**Author:** ${info.author || "Unknown"}`,
-          `**Time:** ${pos} / ${dur}${player.paused ? " *(Paused)*" : ""}`,
-          `**Requested by:** ${current.requester ? `<@${current.requester.id}>` : "Autoplay / System"}`,
-        ].join("\n")
-      );
-    if (info.artworkUrl) {
-      npEmbed.setThumbnail(info.artworkUrl);
+
+    const current = player.queue.current;
+    const upcoming = player.queue.tracks || [];
+    const curTitle = current?.info?.title || "Unknown Track";
+    const curAuthor = current?.info?.author || "Unknown Artist";
+    const curLen = fmt(current?.info?.length);
+
+    const qEmbed = new EmbedBuilder()
+      .setColor(0x7c3aed)
+      .setTitle("≈ Queue")
+      .addFields({
+        name: "Now Playing",
+        value: current
+          ? `**${curTitle}**\n*${curAuthor}* • \`${curLen}\``
+          : "*Nothing active*",
+        inline: false,
+      });
+
+    if (upcoming.length > 0) {
+      const slice = upcoming.slice(0, 8).map((t, i) => {
+        const tTitle = t.info?.title || "Unknown Track";
+        const tLen = fmt(t.info?.length);
+        return `**${i + 1}.** ${tTitle} • \`${tLen}\``;
+      });
+      if (upcoming.length > 8) {
+        slice.push(`*+${upcoming.length - 8} more in queue*`);
+      }
+      qEmbed.addFields({
+        name: `Up Next (${upcoming.length})`,
+        value: slice.join("\n"),
+        inline: false,
+      });
+    } else {
+      qEmbed.addFields({
+        name: "Up Next",
+        value: "*Queue is clear*",
+        inline: false,
+      });
     }
-    return interaction.reply({ embeds: [npEmbed] });
+
+    if (current?.info?.artworkUrl) {
+      qEmbed.setThumbnail(current.info.artworkUrl);
+    }
+
+    qEmbed.setFooter({
+      text: `Vol ${player.volume ?? 100}% • Loop ${player.repeatMode || "off"} • AetherPrime`,
+    });
+
+    return interaction.reply({ embeds: [qEmbed] });
   }
+        if (commandName === "nowplaying") {
+      const current = player?.queue?.current || client.lastPlayedTrack.get(guildId);
+      if (!player || !current) {
+        return interaction.reply({ content: "Nothing is playing right now.", flags: MessageFlags.Ephemeral });
+      }
+
+      const info = current.info || {};
+      const isLive = !info.length || Number.isNaN(info.length) || info.length <= 0;
+      const fmt = (ms) => {
+        const totalSec = Math.max(0, Math.floor((ms || 0) / 1000));
+        const h = Math.floor(totalSec / 3600);
+        const m = Math.floor((totalSec % 3600) / 60);
+        const s = totalSec % 60;
+        return h > 0
+          ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`
+          : `${m}:${String(s).padStart(2, "0")}`;
+      };
+
+      const pos = fmt(player.position);
+      const timeText = isLive ? `${pos} / Live` : `${pos} / ${fmt(info.length)}`;
+      const titleText = info.uri ? `[${info.title || "Unknown Track"}](${info.uri})` : (info.title || "Unknown Track");
+      const requesterText = current.requester ? `<@${current.requester.id}>` : "Autoplay";
+
+      const npEmbed = new EmbedBuilder()
+        .setColor(player.paused ? 0xf59e0b : 0x7c3aed)
+        .setTitle("≈ Now Playing")
+        .setDescription(`**${titleText}**${player.paused ? "  •  *Paused*" : ""}`)
+        .addFields(
+          { name: "Artist", value: info.author || "Unknown", inline: true },
+          { name: "Progress", value: `\`${timeText}\``, inline: true },
+          { name: "Requested By", value: requesterText, inline: true }
+        )
+        .setFooter({ text: "AetherPrime • Clean Player UI" });
+
+      if (info.artworkUrl) {
+        npEmbed.setThumbnail(info.artworkUrl);
+      }
+
+      return interaction.reply({ embeds: [npEmbed] });
+    }
       if (commandName === "ping") {
         return interaction.reply({ embeds: [buildPingEmbed(interaction, client)] });
       }
