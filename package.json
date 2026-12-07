@@ -6,7 +6,8 @@
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "start": "node src/deploy-commands.js && node src/index.js",
-    "deploy": "node src/deploy-commands.js"
+    "deploy": "node src/deploy-commands.js",
+    "check": "node --check src/index.js && node --check src/deploy-commands.js && node --check src/utils/filters.js && node --check src/utils/playerUI.js && node --check src/utils/storage.js && node --check src/lavalink/events.js"
   },
   "keywords": [],
   "type": "module",
