@@ -1,7 +1,31 @@
 import { buildNowPlayingPayload } from "../utils/playerUI.js";
+import { recordPlayedTrack, saveState } from "../utils/storage.js";
+
+export async function refreshNowPlayingMessage(client, player) {
+  if (!player?.guildId || !player?.queue?.current) return;
+  const msgRef = client.nowPlayingMessages?.get(player.guildId);
+  if (!msgRef) return;
+
+  const channel = client.channels.cache.get(msgRef.channelId);
+  if (!channel) return;
+
+  const settings = client.guildSettings?.get(player.guildId) || {
+    autoplay: false,
+    stay247: false,
+  };
+
+  try {
+    const msg = await channel.messages.fetch(msgRef.messageId);
+    const payload = buildNowPlayingPayload(player, player.queue.current, settings);
+    await msg.edit(payload);
+  } catch (err) {
+    console.error("[NowPlaying Refresh Error]:", err.message);
+  }
+}
 
 export function registerLavalinkEvents(client) {
-  const { lavalink, guildSettings } = client;
+  const { lavalink, guildSettings, persistentState } = client;
+  if (!client.nowPlayingMessages) client.nowPlayingMessages = new Map();
 
   lavalink.nodeManager.on("connect", (node) => {
     console.log(`[Lavalink] Connected to node "${node.id}"`);
@@ -16,6 +40,10 @@ export function registerLavalinkEvents(client) {
   });
 
   lavalink.on("trackStart", async (player, track) => {
+    if (persistentState) {
+      recordPlayedTrack(persistentState, player.guildId, track, track?.requester?.id);
+    }
+
     const channel = client.channels.cache.get(player.textChannelId);
     if (!channel) return;
 
@@ -25,7 +53,13 @@ export function registerLavalinkEvents(client) {
     };
 
     const payload = buildNowPlayingPayload(player, track, settings);
-    await channel.send(payload).catch(() => {});
+    const sent = await channel.send(payload).catch(() => null);
+    if (sent) {
+      client.nowPlayingMessages.set(player.guildId, {
+        channelId: channel.id,
+        messageId: sent.id,
+      });
+    }
   });
 
   lavalink.on("queueEnd", async (player, lastTrack) => {
@@ -64,6 +98,7 @@ export function registerLavalinkEvents(client) {
   });
 
   lavalink.on("playerDestroy", (player) => {
+    client.nowPlayingMessages?.delete(player.guildId);
     const settings = guildSettings.get(player.guildId);
     if (settings?.stay247 && player.voiceChannelId && player.textChannelId) {
       const recreated = lavalink.createPlayer({
@@ -73,6 +108,9 @@ export function registerLavalinkEvents(client) {
         selfDeaf: true,
       });
       recreated.connect();
+    }
+    if (persistentState) {
+      saveState(persistentState);
     }
   });
 }
