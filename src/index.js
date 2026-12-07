@@ -95,7 +95,7 @@ function buildHelpEmbed(guildId) {
         name: "Panel & Filters",
         value: [
           "**Row 1:** Prev • Pause/Resume • Skip • Stop",
-          "**Row 2:** Loop • Autoplay • 24/7 • Vol - • Vol +",
+          "**Row 2:** Loop • Autoplay • 24/7 • Vol -/+",
           "**Filters:** Bass • Nightcore • Vapor • 8D",
         ].join("\n"),
         inline: false,

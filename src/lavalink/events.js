@@ -1,3 +1,4 @@
+import { ActivityType } from "discord.js";
 import { buildNowPlayingPayload } from "../utils/playerUI.js";
 import { recordPlayedTrack, saveState } from "../utils/storage.js";
 
@@ -150,6 +151,16 @@ export function registerLavalinkEvents(client) {
   });
 
   lavalink.on("trackStart", async (player, track) => {
+    try {
+      const title = track?.info?.title;
+      if (title && client.user) {
+        client.user.setActivity({
+          name: title.slice(0, 120),
+          type: ActivityType.Listening,
+        });
+      }
+    } catch {}
+
     const prevCurrent = client.lastPlayedTrack.get(player.guildId);
     if (prevCurrent && prevCurrent.info?.identifier !== track?.info?.identifier) {
       pushPreviousTrack(client, player.guildId, prevCurrent);
@@ -222,6 +233,15 @@ export function registerLavalinkEvents(client) {
   });
 
   lavalink.on("playerDestroy", (player) => {
+    try {
+      const hasActivePlayer = [...(client.lavalink?.players?.values() || [])].some(
+        (p) => p.guildId !== player.guildId && p.playing
+      );
+      if (!hasActivePlayer && client.user) {
+        client.user.setActivity(null);
+      }
+    } catch {}
+
     client.nowPlayingMessages?.delete(player.guildId);
     const settings = guildSettings.get(player.guildId);
     if (settings?.stay247) {
