@@ -3,6 +3,7 @@ import { Client, EmbedBuilder, Events, GatewayIntentBits, MessageFlags } from "d
 import { LavalinkManager } from "lavalink-client";
 import { FILTER_PRESETS } from "./utils/filters.js";
 import { registerLavalinkEvents, refreshNowPlayingMessage, triggerAutoplayNext, reconnect247 } from "./lavalink/events.js";
+import { buildNowPlayingPayload } from "./utils/playerUI.js";
 import { loadState, saveState } from "./utils/storage.js";
 
 process.on("uncaughtException", (err) => console.error("[Uncaught Exception]:", err));
@@ -152,6 +153,48 @@ client.on(Events.InteractionCreate, async (interaction) => {
       const { commandName, guildId, member, channel } = interaction;
       const player = client.lavalink.getPlayer(guildId);
 
+  if (commandName === "queue") {
+    if (!player || (!player.queue?.current && !player.queue?.tracks?.length)) {
+      return interaction.reply({ content: "The queue is currently empty.", flags: MessageFlags.Ephemeral });
+    }
+    const fmt = (ms) => {
+      if (!ms || Number.isNaN(ms)) return "Live";
+      const sec = Math.floor(ms / 1000);
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, "0")}`;
+    };
+    const current = player.queue.current;
+    const upcoming = player.queue.tracks || [];
+    const lines = [];
+    if (current) {
+      lines.push(`**Now Playing:**\n` + `[${fmt(current.info?.length)}] ${current.info?.title || "Unknown Track"}`);
+    }
+    if (upcoming.length > 0) {
+      const slice = upcoming.slice(0, 10).map((t, i) => `${i + 1}. \`[${fmt(t.info?.length)}] ${t.info?.title || "Unknown Track"}\``);
+      lines.push(`**Up Next (${upcoming.length}):**\n${slice.join("\n")}`);
+      if (upcoming.length > 10) {
+        lines.push(`*...and ${upcoming.length - 10} more track(s)*`);
+      }
+    } else {
+      lines.push("**Up Next:**\n`No more tracks in queue`");
+    }
+    const qEmbed = new EmbedBuilder()
+      .setColor(0x7c3aed)
+      .setTitle("Queue")
+      .setDescription(lines.join("\n\n"))
+      .setFooter({ text: `Volume: ${player.volume ?? 100}% • Loop: ${player.repeatMode || "off"}` });
+    return interaction.reply({ embeds: [qEmbed] });
+  }
+  if (commandName === "nowplaying") {
+    const current = player?.queue?.current || client.lastPlayedTrack.get(guildId);
+    if (!player || !current) {
+      return interaction.reply({ content: "Nothing is playing right now.", flags: MessageFlags.Ephemeral });
+    }
+    const settings = getSettings(guildId);
+    const payload = buildNowPlayingPayload(player, current, settings);
+    return interaction.reply(payload);
+  }
       if (commandName === "ping") {
         return interaction.reply({ embeds: [buildPingEmbed(interaction, client)] });
       }
@@ -266,6 +309,20 @@ client.on(Events.InteractionCreate, async (interaction) => {
           player.setRepeatMode(player.repeatMode === "track" ? "off" : "track");
           await refreshNowPlayingMessage(client, player);
           return interaction.reply({ content: `Track loop: **${player.repeatMode}**.`, flags: MessageFlags.Ephemeral });
+        case "music_vol_down": {
+          const currentVol = typeof player.volume === "number" ? player.volume : 100;
+          const nextVol = Math.max(0, currentVol - 10);
+          await player.setVolume(nextVol);
+          await refreshNowPlayingMessage(client, player);
+          return interaction.reply({ content: `Volume: **${nextVol}%**.`, flags: MessageFlags.Ephemeral });
+        }
+        case "music_vol_up": {
+          const currentVol = typeof player.volume === "number" ? player.volume : 100;
+          const nextVol = Math.min(150, currentVol + 10);
+          await player.setVolume(nextVol);
+          await refreshNowPlayingMessage(client, player);
+          return interaction.reply({ content: `Volume: **${nextVol}%**.`, flags: MessageFlags.Ephemeral });
+        }
         case "music_stop":
           updateSettings(interaction.guildId, { stay247: false });
           await player.destroy();

@@ -12,6 +12,12 @@ const commands = [
         .setRequired(true)
     ),
   new SlashCommandBuilder()
+    .setName("queue")
+    .setDescription("Show the current track and upcoming queue"),
+  new SlashCommandBuilder()
+    .setName("nowplaying")
+    .setDescription("Show the active music control panel for the current track"),
+  new SlashCommandBuilder()
     .setName("ping")
     .setDescription("Check bot gateway latency, Lavalink node status, uptime, and memory"),
   new SlashCommandBuilder()
@@ -32,10 +38,13 @@ async function deploy() {
         Routes.applicationGuildCommands(process.env.CLIENT_ID, process.env.GUILD_ID),
         { body: commands }
       );
-      console.log(`Deployed ${commands.length} guild slash commands (/play, /ping, /help).`);
+      console.log(`Deployed ${commands.length} guild slash commands (/play, /queue, /nowplaying, /ping, /help).`);
     } else {
-      await rest.put(Routes.applicationCommands(process.env.CLIENT_ID), { body: commands });
-      console.log(`Deployed ${commands.length} global slash commands (/play, /ping, /help).`);
+      await rest.put(
+        Routes.applicationCommands(process.env.CLIENT_ID),
+        { body: commands }
+      );
+      console.log(`Deployed ${commands.length} global slash commands (/play, /queue, /nowplaying, /ping, /help).`);
     }
   } catch (err) {
     console.error("[Deploy Commands Error]:", err);
