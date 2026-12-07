@@ -6,7 +6,7 @@ const RAW_EMOJIS = {
   loop:     { id: "1579608955603390494", name: "Loop",       animated: false, fallback: "🔁" },
   autoplay: { id: "1579608418866696192", name: "Autoplay",   animated: false, fallback: "✨" },
   stay247:  { id: "1579610290033528882", name: "247",        animated: false, fallback: "🌙" },
-  stop:     { id: "1579608626485160983", name: "Stop",       animated: false, fallback: "⏹️" },
+  stop:     { id: "0",                   name: "Stop",       animated: false, fallback: "⏹️" },
   music:    { id: "1579610590320525385", name: "Nowplaying", animated: false, fallback: "🎵" },
   ping:     { id: "1579610787910262976", name: "Ping",       animated: false, fallback: "⚡" },
   help:     { id: "1579611118941380800", name: "Help",       animated: false, fallback: "✦" },
